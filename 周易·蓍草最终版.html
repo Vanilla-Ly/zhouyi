@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>易占AI·蓍草沙盘</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: "KaiTi", "STKaiti", serif;
+        }
+        body {
+            background: #f5efe0;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .wrap {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #8b4513;
+            margin-bottom: 10px;
+        }
+        .card {
+            background: #fff;
+            border: 2px solid #d2b48c;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 12px;
+            background: #ddd;
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #8b4513;
+            transition: width 0.3s linear;
+        }
+
+        .control-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        .btn {
+            padding: 8px 16px;
+            background: #8b4513;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .btn:disabled {
+            background: #c19a6b;
+            cursor: not-allowed;
+        }
+        .speed-control, .jump-control {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        select {
+            padding: 5px;
+            border-radius: 4px;
+            border: 1px solid #c19a6b;
+        }
+
+        .stage {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-around;
+            gap: 12px;
+            min-height: 260px;
+            background: #faf3e6;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .pile-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+        .pile {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 130px;
+            min-height: 60px;
+        }
+        .stick {
+            width: 5px;
+            height: 50px;
+            background: linear-gradient(to top, #8b4513, #c19a6b);
+            border-radius: 3px;
+            margin: 2px;
+            opacity: 0;
+            transform: scaleY(0);
+            transition: all 0.35s ease;
+        }
+        .stick.on {
+            opacity: 1;
+            transform: scaleY(1);
+        }
+        .num-label {
+            font-size: 18px;
+            font-weight: bold;
+            color: #a0522d;
+            margin: 4px 0;
+        }
+        .bot-label {
+            font-size: 13px;
+            color: #69503b;
+        }
+
+        .text-desc {
+            text-align: center;
+            margin: 12px 0;
+            font-size: 16px;
+            min-height: 45px;
+            color: #444;
+        }
+        .bian-tag {
+            color: #a0522d;
+            font-weight: bold;
+        }
+
+        /* 卦象 + 数字标注 */
+        .gua {
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 12px;
+            margin: 20px 0;
+        }
+        .yao-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .yao {
+            width: 200px;
+            height: 14px;
+        }
+        .yang {
+            background: #222;
+        }
+        .yin {
+            background: linear-gradient(90deg, #222 0%, #222 45%, transparent 45%, transparent 55%, #222 55%, #222 100%);
+        }
+        .yao-num {
+            font-size: 20px;
+            font-weight: bold;
+            color: #8b4513;
+            width: 40px;
+            text-align: center;
+        }
+        .gua-name {
+            text-align: center;
+            font-size: 22px;
+            color: #8b4513;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>易占AI·蓍草沙盘</h1>
+<!-- 占卜问题输入框 -->
+<div class="card" style="text-align:center;">
+    <h3>请输入你要占卜的问题</h3>
+    <textarea id="question" rows="3" cols="60" placeholder="请输入占卜问题……" style="font-size:16px;padding:8px;"></textarea>
+</div>
+    <div class="card">
+        <div class="progress-container">
+            <div id="progressBar" class="progress-bar"></div>
+        </div>
+
+        <div class="control-bar">
+            <button class="btn" id="startBtn">开始占卜</button>
+            <button class="btn" id="pauseBtn" disabled>暂停</button>
+            <button class="btn" id="resetBtn" disabled>重置</button>
+
+            <div class="speed-control">
+                <label>速度：</label>
+                <select id="speedSelect">
+                    <option value="2.0">慢速</option>
+                    <option value="1.5" selected>正常</option>
+                    <option value="1.0">快速</option>
+                    <option value="0.5">极快</option>
+                    <option value="0">飞快</option>
+                </select>
+            </div>
+
+            <div class="jump-control">
+                <label>跳转到：</label>
+                <select id="jumpYao">
+                    <option value="">选爻位</option>
+                    <option value="1">第一爻</option>
+                    <option value="2">第二爻</option>
+                    <option value="3">第三爻</option>
+                    <option value="4">第四爻</option>
+                    <option value="5">第五爻</option>
+                    <option value="6">第六爻</option>
+                </select>
+                <select id="jumpBian">
+                    <option value="">选变次</option>
+                    <option value="1">第一变</option>
+                    <option value="2">第二变</option>
+                    <option value="3">第三变</option>
+                </select>
+                <button class="btn" id="jumpBtn">前往</button>
+            </div>
+        </div>
+
+        <div class="stage">
+            <div class="pile-wrap">
+                <div id="taijiNum" class="num-label">1</div>
+                <div id="taiji" class="pile"></div>
+                <div class="bot-label">太极</div>
+            </div>
+
+            <div class="pile-wrap">
+                <div id="leftNum" class="num-label">0</div>
+                <div id="left" class="pile"></div>
+                <div class="bot-label">左组（天）</div>
+            </div>
+
+            <div class="pile-wrap">
+                <div id="rightNum" class="num-label">0</div>
+                <div id="right" class="pile"></div>
+                <div class="bot-label">右组（地）</div>
+            </div>
+
+            <div class="pile-wrap">
+                <div id="guiyiNum" class="num-label">0</div>
+                <div id="guiyi" class="pile"></div>
+                <div class="bot-label">挂一（人）</div>
+            </div>
+
+            <!-- 三变取出 独立分开 -->
+            <div class="pile-wrap">
+                <div id="qu1Num" class="num-label">0</div>
+                <div id="qu1" class="pile"></div>
+                <div class="bot-label">第1变取出</div>
+            </div>
+            <div class="pile-wrap">
+                <div id="qu2Num" class="num-label">0</div>
+                <div id="qu2" class="pile"></div>
+                <div class="bot-label">第2变取出</div>
+            </div>
+            <div class="pile-wrap">
+                <div id="qu3Num" class="num-label">0</div>
+                <div id="qu3" class="pile"></div>
+                <div class="bot-label">第3变取出</div>
+            </div>
+
+            <div class="pile-wrap">
+                <div id="restNum" class="num-label">0</div>
+                <div id="rest" class="pile"></div>
+                <div class="bot-label">剩余蓍草</div>
+            </div>
+        </div>
+
+        <div class="text-desc" id="desc">准备开始，共50根蓍草</div>
+    </div>
+
+    <div class="card">
+        <h2 style="text-align:center">本卦（自下而上，右侧标数）</h2>
+        <div class="gua" id="originalGua"></div>
+        <div class="gua-name" id="originalName"></div>
+    </div>
+
+    <div class="card">
+        <h2 style="text-align:center">变卦</h2>
+        <div class="gua" id="changedGua"></div>
+        <div class="gua-name" id="changedName"></div>
+    </div>
+</div>
+
+<script>
+const GUA_NAMES = [
+    "坤为地","山地剥","水地比","风地观","雷地豫","火地晋","泽地萃","天地否",
+    "地山谦","艮为山","水山蹇","风山渐","雷山小过","火山旅","泽山咸","天山遁",
+    "地水师","山水蒙","坎为水","风水涣","雷水解","火水未济","泽水困","天水讼",
+    "地风升","山风蛊","水风井","巽为风","雷风恒","火风鼎","泽风大过","天风姤",
+    "地雷复","山雷颐","水雷屯","风雷益","震为雷","火雷噬嗑","泽雷随","天雷无妄",
+    "地火明夷","山火贲","水火既济","风火家人","雷火丰","离为火","泽火革","天火同人",
+    "地泽临","山泽损","水泽节","风泽中孚","雷泽归妹","火泽睽","兑为泽","天泽履",
+    "地天泰","山天大畜","水天需","风天小畜","雷天大壮","火天大有","泽天夬","乾为天"
+];
+
+// DOM
+const startBtn = document.getElementById("startBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const resetBtn = document.getElementById("resetBtn");
+const jumpBtn = document.getElementById("jumpBtn");
+const speedSelect = document.getElementById("speedSelect");
+const jumpYao = document.getElementById("jumpYao");
+const jumpBian = document.getElementById("jumpBian");
+const progressBar = document.getElementById("progressBar");
+const descEl = document.getElementById("desc");
+
+const taijiEl = document.getElementById("taiji");
+const taijiNum = document.getElementById("taijiNum");
+const leftEl = document.getElementById("left");
+const leftNum = document.getElementById("leftNum");
+const rightEl = document.getElementById("right");
+const rightNum = document.getElementById("rightNum");
+const guiyiEl = document.getElementById("guiyi");
+const guiyiNum = document.getElementById("guiyiNum");
+
+const qu1 = document.getElementById("qu1");
+const qu1Num = document.getElementById("qu1Num");
+const qu2 = document.getElementById("qu2");
+const qu2Num = document.getElementById("qu2Num");
+const qu3 = document.getElementById("qu3");
+const qu3Num = document.getElementById("qu3Num");
+
+const restEl = document.getElementById("rest");
+const restNum = document.getElementById("restNum");
+
+const originalGuaEl = document.getElementById("originalGua");
+const changedGuaEl = document.getElementById("changedGua");
+const originalNameEl = document.getElementById("originalName");
+const changedNameEl = document.getElementById("changedName");
+
+let yaoList = [];
+let busy = false;
+let paused = false;
+let totalSteps = 18;
+let currentStep = 0;
+let stepRecord = [];
+
+function clearAll() {
+    taijiEl.innerHTML = ""; leftEl.innerHTML = ""; rightEl.innerHTML = "";
+    guiyiEl.innerHTML = ""; qu1.innerHTML = ""; qu2.innerHTML = ""; qu3.innerHTML = "";
+    restEl.innerHTML = "";
+    taijiNum.innerText = "0"; leftNum.innerText = "0"; rightNum.innerText = "0";
+    guiyiNum.innerText = "0"; qu1Num.innerText = "0"; qu2Num.innerText = "0"; qu3Num.innerText = "0";
+    restNum.innerText = "0";
+}
+
+function renderSticks(el, num, numLabelEl) {
+    el.innerHTML = "";
+    numLabelEl.innerText = num;
+    for(let i=0;i<num;i++){
+        let s = document.createElement("div");
+        s.className = "stick";
+        el.appendChild(s);
+        setTimeout(()=>s.classList.add("on"),i*25);
+    }
+}
+
+function wait(ms = 1800) {
+    return new Promise(resolve=>{
+        let rate = parseFloat(speedSelect.value);
+        let t = ms * rate;
+        function check(){
+            if(paused) setTimeout(check,200);
+            else setTimeout(resolve, t);
+        }
+        check();
+    });
+}
+
+function updateProgress(){
+    let pct = totalSteps ? (currentStep/totalSteps)*100 : 0;
+    progressBar.style.width = pct+"%";
+}
+
+function saveSnapshot(yaoNo, bianNo, text) {
+    stepRecord.push({
+        yaoNo, bianNo, text,
+        taiji: taijiNum.innerText,
+        left: leftNum.innerText,
+        right: rightNum.innerText,
+        guiyi: guiyiNum.innerText,
+        qu1: qu1Num.innerText,
+        qu2: qu2Num.innerText,
+        qu3: qu3Num.innerText,
+        rest: restNum.innerText
+    });
+}
+
+// 一变：指定放到第几变取出区
+async function oneBian(total, yaoNo, bianNo) {
+    currentStep++;
+    updateProgress();
+
+    // 不清除三变取出区，只清演算区
+    taijiEl.innerHTML = "";
+    leftEl.innerHTML = "";
+    rightEl.innerHTML = "";
+    guiyiEl.innerHTML = "";
+    restEl.innerHTML = "";
+    taijiNum.innerText = "0";
+    leftNum.innerText = "0";
+    rightNum.innerText = "0";
+    guiyiNum.innerText = "0";
+    restNum.innerText = "0";
+
+    renderSticks(taijiEl,1,taijiNum);
+
+    // 1.分二
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻·第${bianNo}变：</span>分二，随机分左右两组`;
+    let L = Math.floor(Math.random()*(total-1))+1;
+    let R = total - L;
+    renderSticks(leftEl, L, leftNum);
+    renderSticks(rightEl, R, rightNum);
+    await wait();
+    saveSnapshot(yaoNo, bianNo, descEl.innerHTML);
+
+    // 2.挂一（左手）
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻·第${bianNo}变：</span>挂一，左组取出1根为三才`;
+    L--;
+    renderSticks(leftEl, L, leftNum);
+    renderSticks(guiyiEl, 1, guiyiNum);
+    await wait();
+    saveSnapshot(yaoNo, bianNo, descEl.innerHTML);
+
+    // 3.揲四
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻·第${bianNo}变：</span>揲四，四根一组取余数`;
+    let rL = L % 4 || 4;
+    let rR = R % 4 || 4;
+    renderSticks(leftEl, L - rL, leftNum);
+    renderSticks(rightEl, R - rR, rightNum);
+    await wait();
+    saveSnapshot(yaoNo, bianNo, descEl.innerHTML);
+
+    // 4.归奇 → 按变次放入对应区
+    let quTotal = 1 + rL + rR;
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻·第${bianNo}变：</span>归奇，本轮取出${quTotal}根`;
+    if(bianNo===1) renderSticks(qu1, quTotal, qu1Num);
+    if(bianNo===2) renderSticks(qu2, quTotal, qu2Num);
+    if(bianNo===3) renderSticks(qu3, quTotal, qu3Num);
+    await wait();
+    saveSnapshot(yaoNo, bianNo, descEl.innerHTML);
+
+    // 剩余
+    let restTotal = total - quTotal;
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻·第${bianNo}变：</span>剩余${restTotal}根`;
+    renderSticks(restEl, restTotal, restNum);
+    await wait(1200);
+    saveSnapshot(yaoNo, bianNo, descEl.innerHTML);
+
+    return restTotal;
+}
+
+// 一爻三变
+async function threeBian(yaoNo){
+    let t = 49;
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻：开始三变演算</span>`;
+    await wait(1200);
+
+    t = await oneBian(t, yaoNo, 1);
+    t = await oneBian(t, yaoNo, 2);
+    t = await oneBian(t, yaoNo, 3);
+
+    let yao = t / 4;
+    let name = yao===6?"老阴":yao===7?"少阳":yao===8?"少阴":"老阳";
+    descEl.innerHTML = `<span class="bian-tag">第${yaoNo}爻完成：得爻${yao}（${name}）</span>`;
+    await wait(2000);
+    return yao;
+}
+
+// 画爻 + 右侧标数字
+function drawYao(el, num){
+    let row = document.createElement("div");
+    row.className = "yao-row";
+
+    let d = document.createElement("div");
+    d.className = "yao " + (num===7||num===9?"yang":"yin");
+
+    let n = document.createElement("div");
+    n.className = "yao-num";
+    n.innerText = num;
+
+    row.appendChild(d);
+    row.appendChild(n);
+    el.appendChild(row);
+}
+
+function changeYao(n){
+    if(n===6)return 9;
+    if(n===9)return 6;
+    return n;
+}
+
+function getGuaIdx(yaos){
+    let bin = "";
+    yaos.forEach(y=>bin += (y===7||y===9)?"1":"0");
+    return parseInt(bin,2);
+}
+
+async function start(){
+    if(busy)return;
+    // 获取占卜问题
+const question = document.getElementById('question').value.trim();
+if (!question) {
+    alert('请先输入占卜问题！');
+    return;
+}
+descEl.innerText = `占卜问题：${question}`;
+await wait(1000);
+    busy = true; paused = false;
+    startBtn.disabled = true; pauseBtn.disabled = false; resetBtn.disabled = false;
+    yaoList = []; stepRecord = []; currentStep = 0;
+    originalGuaEl.innerHTML = ""; changedGuaEl.innerHTML = "";
+    originalNameEl.innerText = ""; changedNameEl.innerText = "";
+    progressBar.style.width = "0%";
+
+    clearAll();
+    descEl.innerText = "初始共50根蓍草";
+    renderSticks(restEl,50,restNum);
+    await wait();
+
+    descEl.innerText = "虚一不用：取1根为太极，用49根演算";
+    renderSticks(taijiEl,1,taijiNum);
+    renderSticks(restEl,49,restNum);
+    await wait();
+
+    // 六爻
+    for(let y=1;y<=6;y++){
+        // 每爻开始前：清空上一爻演算区，但**保留三变取出区**
+        taijiEl.innerHTML = "";
+        leftEl.innerHTML = "";
+        rightEl.innerHTML = "";
+        guiyiEl.innerHTML = "";
+        restEl.innerHTML = "";
+        taijiNum.innerText = "0";
+        leftNum.innerText = "0";
+        rightNum.innerText = "0";
+        guiyiNum.innerText = "0";
+        restNum.innerText = "0";
+
+        let yao = await threeBian(y);
+        yaoList.push(yao);
+        drawYao(originalGuaEl, yao);
+    }
+
+    // 变卦
+    let changed = yaoList.map(changeYao);
+    changed.forEach(y=>drawYao(changedGuaEl,y));
+
+    let idx1 = getGuaIdx(yaoList);
+    let idx2 = getGuaIdx(changed);
+    originalNameEl.innerText = "本卦："+GUA_NAMES[idx1];
+    changedNameEl.innerText = "变卦："+GUA_NAMES[idx2];
+    descEl.innerText = "十八变成卦完成，三变取出全部保留可核对";
+    progressBar.style.width = "100%";
+    await showAIInterpret();
+    busy = false;
+    pauseBtn.disabled = true;
+}
+
+// 跳转
+jumpBtn.onclick = function(){
+    let y = jumpYao.value;
+    let b = jumpBian.value;
+    if(!y||!b) return alert("请选爻位和变次");
+    let target = stepRecord.find(x=>x.yaoNo==y && x.bianNo==b);
+    if(!target) return alert("请先完整运行一遍占卜");
+
+    clearAll();
+    taijiNum.innerText = target.taiji;
+    leftNum.innerText = target.left;
+    rightNum.innerText = target.right;
+    guiyiNum.innerText = target.guiyi;
+    qu1Num.innerText = target.qu1;
+    qu2Num.innerText = target.qu2;
+    qu3Num.innerText = target.qu3;
+    restNum.innerText = target.rest;
+
+    renderSticks(taijiEl, parseInt(target.taiji), taijiNum);
+    renderSticks(leftEl, parseInt(target.left), leftNum);
+    renderSticks(rightEl, parseInt(target.right), rightNum);
+    renderSticks(guiyiEl, parseInt(target.guiyi), guiyiNum);
+    renderSticks(qu1, parseInt(target.qu1), qu1Num);
+    renderSticks(qu2, parseInt(target.qu2), qu2Num);
+    renderSticks(qu3, parseInt(target.qu3), qu3Num);
+    renderSticks(restEl, parseInt(target.rest), restNum);
+
+    descEl.innerHTML = target.text;
+};
+
+pauseBtn.onclick = function(){
+    paused = !paused;
+    pauseBtn.innerText = paused ? "继续" : "暂停";
+};
+
+function reset(){
+    busy = false; paused = false;
+    yaoList = []; stepRecord = []; currentStep = 0;
+    clearAll();
+    progressBar.style.width = "0%";
+    originalGuaEl.innerHTML = "";
+    changedGuaEl.innerHTML = "";
+    originalNameEl.innerText = "";
+    changedNameEl.innerText = "";
+    descEl.innerText = "准备开始，共50根蓍草";
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    resetBtn.disabled = true;
+    pauseBtn.innerText = "暂停";
+    jumpYao.selectedIndex = 0;
+    jumpBian.selectedIndex = 0;
+}
+
+startBtn.addEventListener("click", start);
+resetBtn.addEventListener("click", reset);
+
+// 加载卦辞 JSON
+let guaciData = {};
+async function loadGuaci() {
+  try {
+    let res = await fetch("./guaci.json");
+    guaciData = await res.json();
+    console.log("✅ 卦辞加载成功");
+  } catch (e) {
+    console.log("❌ 加载失败");
+  }
+}
+loadGuaci();
+
+// ======================
+// 占卜结束自动弹出AI界面
+// ======================
+let aiTimer = setInterval(() => {
+  if (originalNameEl.innerText != "" && !busy) {
+    clearInterval(aiTimer);
+    setTimeout(showAIInterpret, 800);
+  }
+}, 300);
+
+// ========== AI 解读接入（支持API密钥，可直接使用） ==========
+//  1. 生成提示词（已自动读取JSON爻辞）
+function buildAIPrompt(question, originalGua, changedGua, liuYaoData) {
+  let originalYao = guaciData[originalGua.name] || {};
+  let changedYao = guaciData[changedGua.name] || {};
+
+  // 按数字计算动爻位置，写进提示词
+  const dongYaoList = liuYaoData
+    .map((y, i) => ({ num: y.num, pos: i + 1 }))
+    .filter(y => y.num === 6 || y.num === 9)
+    .map(y => `第${y.pos}爻（数字${y.num}）`)
+    .join("、");
+  const dongYaoText = dongYaoList ? `动爻位置：${dongYaoList}` : "无动爻（所有爻均为静爻）";
+
+  return `
+【用户占卜问题】：${question}
+
+【本卦】：${originalGua.name}（${originalGua.symbol}）
+【变卦】：${changedGua.name}（${changedGua.symbol}）
+【六爻详情】：
+${liuYaoData.map((y, i) => `第${i+1}爻：${y.num}，${y.yin?"阴爻":"阳爻"}，${y.num === 6 || y.num === 9 ? "变爻" : "不变"}`).join('\n')}
+
+【本卦六爻原文】：
+初九：${originalYao.初九 || ''}
+九二：${originalYao.九二 || ''}
+九三：${originalYao.九三 || ''}
+九四：${originalYao.九四 || ''}
+九五：${originalYao.九五 || ''}
+上九：${originalYao.上九 || ''}
+初六：${originalYao.初六 || ''}
+六二：${originalYao.六二 || ''}
+六三：${originalYao.六三 || ''}
+六四：${originalYao.六四 || ''}
+六五：${originalYao.六五 || ''}
+上六：${originalYao.上六 || ''}
+
+你现在是精通《周易》六爻的专业断卦师，必须严格按以下规则解读，**禁止出现阴阳、动爻、爻辞错误，必须逐爻列出原文爻辞**：
+
+【基础硬性规则（必须严格执行）】
+1. 爻位顺序：必须**自下而上解读**，依次为：初爻、二爻、三爻、四爻、五爻、上爻，严禁颠倒顺序。
+2. 数字与阴阳/动爻的对应规则：
+- 6 = 老阴：本卦为阴爻，是动爻，变卦中变为阳爻
+- 7 = 少阳：本卦为阳爻，是静爻，变卦中保持阳爻不变
+- 8 = 少阴：本卦为阴爻，是静爻，变卦中保持阴爻不变
+- 9 = 老阳：本卦为阳爻，是动爻，变卦中变为阴爻
+3. 变卦生成：根据上述规则，动爻（6/9）阴阳互变，静爻（7/8）保持不变，生成变卦。
+4. 断卦依据（按动爻数量执行）：
+- 无动爻：仅看本卦，以本卦卦辞、卦象为核心
+- 1个动爻：重点看本卦该动爻的爻辞，结合本卦与变卦卦辞辅助
+- 2个动爻：参考本卦两个动爻的爻辞；若两爻同阴/同阳，以上方动爻爻辞为主，搭配本卦卦辞补充
+- 3个动爻：兼顾本卦与变卦，以两者卦辞、卦象综合推断，可参考本卦中间动爻的爻辞
+- 4-5个动爻：以变卦为主要依据。4个动爻取变卦中未动的两个静爻，以下方静爻为主；5个动爻以变卦中唯一静爻的爻辞为核心
+- 6个动爻：乾卦看「用九」，坤卦看「用六」，其他卦以变卦卦辞、卦象为判断核心
+
+【输出格式（必须严格遵守，缺一不可）】
+1. 卦象基础信息：先写明本卦名称、变卦名称。
+2. 逐爻详情（自下而上）：
+对每一爻，依次列出：
+- 爻位（如：初爻/二爻…上爻）
+- 本卦数字、本卦阴阳属性
+- 是否为动爻（按数字6/9判断）
+- 变卦中该爻的阴阳变化
+- **本卦该爻的原文爻辞**（必须完整写出）
+- 爻辞对应解读与吉凶提示
+3. 整体解读部分：
+- 现状格局：客观剖析当前处境，直面问题隐患
+- 发展趋势：理性推演后续走向、拐点与阻碍
+- 整体吉凶：公允判定祸福格局，区分吉中藏凶/凶中含吉等情况
+- 务实建议：结合卦理给出可落地的行事策略，不空谈吉利话术
+
+【补充要求】
+- 所有爻辞必须引用《周易》原文，不得编造、省略或篡改。
+- 解读需客观中立，不刻意逢迎，据实直言利弊与风险。
+- 必须保证本卦、变卦的阴阳爻、动爻、爻辞完全对应，禁止出现与卦象矛盾的错误。
+`;
+}
+
+// 2. AI 接口（你在这里填 API Key！）
+async function callAI(prompt) {
+  // ======================
+  // 在这里填写你的 API Key
+  // ======================
+  const YOUR_API_KEY = "sk-ef738528d9cd4ed3b1621b0eb67f4dbb"
+
+  const apiUrl = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${YOUR_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: "qwen-turbo",
+        input: { messages: [{ role: "user", content: prompt }] },
+        parameters: { result_format: "text" }
+      })
+    });
+
+    const data = await res.json();
+    return data.output?.text || "AI 解读完成";
+  } catch (e) {
+    return "AI 暂时无法连接，请检查密钥或网络";
+  }
+}
+
+// 3. 显示AI解读（已修复，不会报错）
+async function showAIInterpret() {
+  const question = document.getElementById("question")?.value.trim() || "无问题，占整体运势";
+
+  const originalGua = {
+    name: originalNameEl.innerText,
+    symbol: originalGuaEl.innerText
+  };
+  const changedGua = {
+    name: changedNameEl.innerText,
+    symbol: changedGuaEl.innerText
+  };
+  const liuYaoData = yaoList;
+
+    console.log("传给AI的爻数字：", liuYaoData);
+
+
+  // ==============================================
+  // 只修无动爻，有动爻 → 完全不碰你的变卦
+  // ==============================================
+ // 只按数字判断动爻：6/9 就是动爻，不管 bian 字段！
+
+  const prompt = buildAIPrompt(question, originalGua, changedGua, liuYaoData);
+
+  const aiResultEl = document.getElementById("aiResult");
+  const aiContentEl = document.getElementById("aiContent");
+  aiResultEl.style.display = "block";
+  aiContentEl.innerText = "🔍 AI 正在解读卦象...";
+
+  const result = await callAI(prompt);
+  aiContentEl.innerText = result;
+}
+</script>
+
+<!-- AI 解读界面 -->
+<div class="card" id="aiResult" style="display:none; margin-top:20px;">
+  <h2>🤖 AI 卦象解读</h2>
+  <div id="aiContent" style="white-space:pre-wrap; line-height:1.8; padding:10px;"></div>
+</div>
+</body>
+</html>
